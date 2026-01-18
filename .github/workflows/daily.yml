@@ -1,0 +1,90 @@
+# AI新闻日报 - 自动生成并发布
+
+on:
+  # 定时运行：每天UTC 01:00（Asia/Singapore 09:00）
+  # SGT (UTC+8) 09:00 = UTC 01:00
+  # cron: "0 1 * * *"
+  schedule:
+    - cron: '0 1 * * *'
+
+  # 支持手动触发
+  workflow_dispatch:
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. 检出代码
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 2. 设置 Node.js（与项目版本一致，建议 Node 20）
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      # 3. 安装依赖
+      - name: Install dependencies
+        run: npm ci
+
+      # 4. 编译TypeScript
+      - name: Build
+        run: npm run build
+
+      # 5. 运行测试（确保业务逻辑正确）
+      - name: Test
+        run: npm run test
+
+      # 6. 运行抓取+生成+发送邮件
+      - name: Run AI News Daily
+        env:
+          # SMTP邮件配置（必填）
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_FROM_NAME: ${{ secrets.MAIL_FROM_NAME }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+
+          # 部署URL（必填）
+          DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
+
+          # LLM API（可选）
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_API_BASE: ${{ secrets.OPENAI_API_BASE }}
+          OPENAI_MODEL: ${{ secrets.OPENAI_MODEL }}
+
+          # 抓取配置
+          TIME_WINDOW_HOURS: ${{ secrets.TIME_WINDOW_HOURS || '48' }}
+          TOP_N: ${{ secrets.TOP_N || '10' }}
+        run: npm run start
+
+      # 7. 部署到GitHub Pages
+      - name: Deploy to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
+          force_orphan: true
+
+      # 8. 上传日志（用于调试）
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: logs/
+          retention-days: 30
+
+      # 9. 上传生成的HTML（用于调试）
+      - name: Upload HTML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: html
+          path: dist/
+          retention-days: 30

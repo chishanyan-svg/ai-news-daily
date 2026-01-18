@@ -1,0 +1,32 @@
+{
+  "name": "ai-news-daily",
+  "version": "1.0.0",
+  "description": "AI新闻日报自动化项目 - 每天抓取AI新闻并生成H5日报",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/main.js",
+    "dev": "tsx src/main.ts",
+    "daily": "npm run build && npm run start",
+    "test": "npm run build && node dist/main.js --test",
+    "deploy:gh": "./deploy.sh -p gh-pages",
+    "deploy:cf": "./deploy.sh -p cloudflare",
+    "deploy:vercel": "./deploy.sh -p vercel",
+    "deploy:build": "./deploy.sh -b"
+  },
+  "keywords": ["ai", "news", "rss", "daily-report"],
+  "author": "zili",
+  "license": "MIT",
+  "dependencies": {
+    "rss-parser": "^3.13.0",
+    "nodemailer": "^6.9.8",
+    "dotenv": "^16.3.1",
+    "date-fns": "^3.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "@types/nodemailer": "^6.4.14",
+    "typescript": "^5.3.2",
+    "tsx": "^4.6.2"
+  }
+}
