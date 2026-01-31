@@ -7,10 +7,12 @@ import type { AppConfig, DailyReport } from './types';
 // 导入各模块
 import { fetchAllSources, fetchHackerNewsTopStories, saveHealthReport } from './fetch';
 import { deduplicateNews, filterByTimeWindow } from './dedupe';
+import { filterNewsByQuality, getFilterStatsSummary } from './filter';
 import { rankNews, extractTopNewsByRegion } from './rank';
 import { generateSummaries } from './summarize';
 import { renderDailyHTML, saveHTML } from './render';
 import { sendEmail, testSMTPConnection } from './email';
+import { NEWS_SOURCES } from './sources';
 
 /**
  * 加载配置
@@ -26,10 +28,10 @@ function loadConfig(): AppConfig {
       to: process.env.MAIL_TO || '745958484@qq.com',
     },
     summary: {
-      useLLM: !!process.env.OPENAI_API_KEY,
-      apiKey: process.env.OPENAI_API_KEY,
-      apiBase: process.env.OPENAI_API_BASE || 'https://api.openai.com/v1',
-      model: process.env.OPENAI_MODEL || 'gpt-3.5-turbo',
+      useLLM: !!(process.env.ZHIPU_API_KEY || process.env.OPENAI_API_KEY),
+      apiKey: process.env.ZHIPU_API_KEY || process.env.OPENAI_API_KEY,
+      apiBase: process.env.ZHIPU_API_KEY ? 'https://open.bigmodel.cn/api/paas/v4' : (process.env.OPENAI_API_BASE || 'https://api.openai.com/v1'),
+      model: process.env.ZHIPU_MODEL || process.env.OPENAI_MODEL || 'gpt-3.5-turbo',
     },
     deployUrl: process.env.DEPLOY_URL || 'https://your-username.github.io/ai-news-daily/',
     timeWindowHours: parseInt(process.env.TIME_WINDOW_HOURS || '48'),
@@ -93,18 +95,31 @@ async function main(testMode = false): Promise<void> {
     const deduplicated = deduplicateNews(rawItems);
 
     // 6. 时间窗口过滤
-    await log('步骤 4/8: 过滤时间窗口...');
-    const filtered = filterByTimeWindow(deduplicated, config.timeWindowHours);
-    if (filtered.length === 0) {
+    await log('步骤 4/9: 过滤时间窗口...');
+    const timeFiltered = filterByTimeWindow(deduplicated, config.timeWindowHours);
+    if (timeFiltered.length === 0) {
       throw new Error(`时间窗口内(${config.timeWindowHours}小时)没有新闻`);
     }
 
-    // 7. 排序
-    await log('步骤 5/8: 计算评分并排序...');
-    const ranked = rankNews(filtered, hnItems);
+    // 7. 质量控制过滤（新增）
+    await log('步骤 5/9: 质量控制过滤...');
+    const sourcesMap = new Map(NEWS_SOURCES.map(s => [s.id, s]));
+    const { filtered: qualityFiltered, stats: filterStats } = await filterNewsByQuality(
+      timeFiltered,
+      sourcesMap,
+      config.summary
+    );
+    await log(getFilterStatsSummary(filterStats));
+    if (qualityFiltered.length === 0) {
+      throw new Error('质量控制后没有符合条件的新闻');
+    }
 
-    // 8. 分区提取TopN
-    await log('步骤 6/8: 分区提取TopN...');
+    // 8. 排序
+    await log('步骤 6/9: 计算评分并排序...');
+    const ranked = rankNews(qualityFiltered, hnItems);
+
+    // 9. 分区提取TopN
+    await log('步骤 7/9: 分区提取TopN...');
     const regionNewsMap = extractTopNewsByRegion(ranked, config.topN);
 
     const cnResult = regionNewsMap.get('cn');
@@ -118,32 +133,50 @@ async function main(testMode = false): Promise<void> {
     const intlItems = [...intlResult.top, ...intlResult.more];
     const allItems = [...cnItems, ...intlItems];
 
-    // 9. 生成摘要
-    await log('步骤 7/8: 生成摘要...');
+    // 10. 生成摘要
+    await log('步骤 8/9: 生成摘要...');
     const summaries = await generateSummaries(allItems, config.summary);
 
-    // 10. 构建日报数据
+    // 11. 构建日报数据
     const report: DailyReport = {
       date: format(new Date(), 'yyyy-MM-dd'),
       generatedAt: new Date(),
       sourcesCount: Array.from(new Set(allItems.flatMap(item => item.sources))).length,
       totalItems: allItems.length,
+      filterStats: {
+        totalFetched: filterStats.totalFetched,
+        totalKept: filterStats.totalKept,
+        totalFiltered: filterStats.totalFiltered,
+        keepRate: `${(filterStats.totalKept / filterStats.totalFetched * 100).toFixed(1)}%`,
+        byReason: Object.fromEntries(
+          Object.entries(filterStats.byReason)
+            .filter(([_, count]) => count > 0)
+            .map(([reason, count]) => [reason, count])
+        ),
+        keptByTopic: filterStats.keptByTopic,
+      },
       cnNews: {
         topItems: cnResult.top,
         moreItems: cnResult.more,
         totalCount: cnItems.length,
         sourcesCount: Array.from(new Set(cnItems.flatMap(item => item.sources))).length,
+        topByTopic: cnResult.topByTopic,
+        splitDegraded: cnResult.splitDegraded,
+        splitDegradedReason: cnResult.splitDegradedReason,
       },
       intlNews: {
         topItems: intlResult.top,
         moreItems: intlResult.more,
         totalCount: intlItems.length,
         sourcesCount: Array.from(new Set(intlItems.flatMap(item => item.sources))).length,
+        topByTopic: intlResult.topByTopic,
+        splitDegraded: intlResult.splitDegraded,
+        splitDegradedReason: intlResult.splitDegradedReason,
       },
     };
 
-    // 11. 渲染HTML
-    await log('步骤 8/8: 渲染H5页面...');
+    // 12. 渲染HTML
+    await log('步骤 9/9: 渲染H5页面...');
     const html = renderDailyHTML(report, summaries, config.deployUrl);
 
     // 12. 保存HTML

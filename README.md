@@ -43,13 +43,22 @@ MAIL_TO=745958484@qq.com
 DEPLOY_URL=https://your-username.github.io/ai-news-daily/
 ```
 
-**可选配置（提升摘要质量）：**
+**可选配置（提升质量控制精度）：**
 
 ```env
-# OpenAI API（可选，用于生成更优中文摘要）
-OPENAI_API_KEY=sk-xxx
-OPENAI_API_BASE=https://api.openai.com/v1
-OPENAI_MODEL=gpt-3.5-turbo
+# LLM API 配置（可选，用于边界条目的语义判别）
+# 如果不配置，将完全使用规则过滤（推荐）
+#
+# 智谱AI开放平台（推荐）：
+LLM_PROVIDER=zhipu
+ZHIPU_API_KEY=your-zhipu-api-key
+ZHIPU_MODEL=glm-4.7
+#
+# 或使用 OpenAI（需要额外付费）：
+# LLM_PROVIDER=openai
+# OPENAI_API_KEY=sk-xxx
+# OPENAI_API_BASE=https://api.openai.com/v1
+# OPENAI_MODEL=gpt-3.5-turbo
 
 # 抓取配置
 TIME_WINDOW_HOURS=48
@@ -111,7 +120,9 @@ npm run daily
 | `MAIL_FROM_NAME` | AI新闻日报 | 发件人名称 |
 | `MAIL_TO` | 745958484@qq.com | 收件邮箱 |
 | `DEPLOY_URL` | https://your-username.github.io/ai-news-daily/ | H5页面URL |
-| `OPENAI_API_KEY` | sk-xxx（可选） | OpenAI API Key |
+| `LLM_PROVIDER` | zhipu（可选） | LLM提供商 |
+| `ZHIPU_API_KEY` | your-key（可选） | 智谱AI API Key |
+| `ZHIPU_MODEL` | glm-4.7（可选） | 智谱AI模型 |
 
 #### 3. 启用GitHub Actions
 
@@ -372,6 +383,73 @@ https://chishanyan-svg.github.io/ai-news-daily/daily.html
 
 **Q: 如何停止自动运行？**
 - 设置 → Actions → 禁用 "AI News Daily"
+
+---
+
+## 编辑配置说明
+
+### 研究与商业双栏定位
+
+本项目采用"研究 + 商业各一半"的编辑定位，Top10 新闻分为：
+- 🔬 **研究与模型**：学术论文、模型发布、技术突破、开源项目等
+- 💼 **产业与商业**：产品发布、融资、合作、政策落地、产业应用等
+
+### 配置文件
+
+所有编辑配置位于 `config/editorial.json`，包括：
+
+#### 1. Top10 配比设置
+
+```json
+{
+  "topSplit": {
+    "cn": { "research": 5, "business": 5 },
+    "intl": { "research": 5, "business": 5, "minResearch": 4 }
+  }
+}
+```
+
+- 中文：研究5条 + 商业5条
+- 国际：研究5条 + 商业5条（研究类最少4条）
+- 若某类不足，自动降级配比（如 4+6 或 3+7）
+
+#### 2. 关键词配置
+
+**AI关键词（强相关）**：
+- 英文：artificial intelligence, machine learning, deep learning, GPT, Claude, LLM...
+- 中文：人工智能、大模型、深度学习、AIGC、智能体...
+
+**黑名单关键词**（过滤无关内容）：
+- 招聘/课程/广告：hiring, course, sponsored, 招聘, 课程, 广告...
+- 无关行业：加密货币, 新能源汽车（除非含AI关键词）, 银行业...
+
+**白名单例外**（AI+X 场景，优先级高于黑名单）：
+- AI+金融：银行大模型、智能投顾、风控模型...
+- AI+汽车：自动驾驶模型、智驾大模型、端到端驾驶...
+- AI+硬件：AI芯片、推理加速、GPU、HBM...
+
+#### 3. 主题分类关键词
+
+**研究类信号**：
+- 研究/论文/预印本/arXiv/benchmark/SOTA
+- 模型发布/参数/训练/对齐/RLHF/推理/agent/RAG/多模态
+- 开源/权重/代码/技术报告/安全评测
+
+**商业类信号**：
+- 发布会/上线/合作/订单/客户/落地/商用/价格/订阅
+- 融资/财报/营收/并购/估值/监管/政策/产业应用
+
+#### 4. 主题加权
+
+避免某类被压制：
+- 研究类：+3分
+- 商业类：+2分
+
+### 验收标准
+
+- ✅ 连续运行3次，Top10中与AI无关条目 ≤1（目标=0）
+- ✅ Top10配比：研究≈5、商业≈5（允许1条浮动）
+- ✅ 无API Key仍可运行；LLM语义判别仅用于边界条目
 
 ---
 

@@ -1,6 +1,7 @@
 import Parser from 'rss-parser';
 import type { RawNewsItem, NewsSource, HNItem, SourceHealth } from './types';
 import { NEWS_SOURCES, HN_API_BASE, isAIRelated } from './sources';
+import { getLLMStats } from './llm/providers/zhipu';
 
 /**
  * XML sanitize：清理非法字符
@@ -280,6 +281,7 @@ export async function saveHealthReport(healthList: SourceHealth[]): Promise<void
     successCount,
     failureCount,
     sources: healthList,
+    llmStats: getLLMStats(),
   };
 
   const distDir = join(process.cwd(), 'dist');

@@ -28,12 +28,24 @@ export interface NewsItem extends RawNewsItem {
 }
 
 /**
+ * 新闻主题类型
+ */
+export type NewsTopic = 'research' | 'business' | 'hybrid';
+
+/**
  * 排序后的新闻条目（带评分）
  */
 export interface RankedNewsItem extends NewsItem {
   score: number;
   timeScore: number;
   hotScore: number;
+  relevanceScore?: number;  // 相关性评分 0-100（质量过滤模块添加）
+  qualityScore?: number;     // 质量评分 0-100（质量过滤模块添加）
+  filterReason?: string;     // 过滤原因（调试用）
+  topic?: NewsTopic;         // 主题分类：研究/商业/混合
+  researchScore?: number;    // 研究类信号评分
+  businessScore?: number;    // 商业类信号评分
+  finalScore?: number;       // 最终综合评分（包含主题加权）
 }
 
 /**
@@ -103,6 +115,12 @@ export interface RegionNews {
   moreItems: RankedNewsItem[];
   totalCount: number;
   sourcesCount: number;
+  topByTopic?: {
+    research: number;
+    business: number;
+  };
+  splitDegraded?: boolean;
+  splitDegradedReason?: string;
 }
 
 /**
@@ -115,6 +133,7 @@ export interface DailyReport {
   totalItems: number; // 总条目数
   cnNews: RegionNews; // 中文AI要闻
   intlNews: RegionNews; // 国际AI要闻
+  filterStats?: FilterStatsDisplay; // 质量控制统计（可选）
 }
 
 /**
@@ -141,4 +160,41 @@ export interface HealthSummary {
   successCount: number;
   failureCount: number;
   sources: SourceHealth[];
+  llmStats?: {
+    totalCount: number;
+    successCount: number;
+    failCount: number;
+    lastError?: string;
+  };
+}
+
+/**
+ * 过滤统计（用于展示）
+ */
+export interface FilterStatsDisplay {
+  totalFetched: number;
+  totalKept: number;
+  totalFiltered: number;
+  keepRate: string;  // 百分比字符串
+  byReason: Record<string, number>;
+  keptByTopic?: {
+    research: number;
+    business: number;
+    hybrid: number;
+  };  // 按主题统计保留数量
+  topByTopic?: {
+    research: number;
+    business: number;
+  };  // Top10 按主题统计
+  splitDegraded?: boolean;  // 是否发生配比降级
+  splitDegradedReason?: string;  // 配比降级原因
+}
+
+/**
+ * Top10 配比配置
+ */
+export interface TopSplitConfig {
+  research: number;
+  business: number;
+  minResearch?: number;  // 最少研究类数量（仅国际）
 }

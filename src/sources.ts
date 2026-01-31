@@ -205,17 +205,6 @@ export const NEWS_SOURCES: NewsSource[] = [
   },
 
   // ============ 中国 官方/企业技术博客 ============
-  {
-    id: 'baidu-ai',
-    name: '百度AI',
-    rssUrl: 'https://ai.baidu.com/rss',
-    fallbackUrl: 'https://ai.baidu.com/feed',
-    category: 'ai',
-    language: 'zh',
-    headers: DEFAULT_HEADERS,
-    timeout: 60000, // 增加到60秒
-    retryCount: 2,
-  },
   // 阿里云AI - 404 NOT_FOUND，需要验证真实RSS地址
   // {
   //   id: 'aliyun-ai',
@@ -229,16 +218,6 @@ export const NEWS_SOURCES: NewsSource[] = [
   //   },
   //   timeout: 20000,
   // },
-  {
-    id: 'tencent-ai-lab',
-    name: '腾讯AI Lab',
-    rssUrl: 'https://ai.tencent.com/rss',
-    fallbackUrl: 'https://ai.tencent.com/feed',
-    category: 'ai',
-    language: 'zh',
-    headers: DEFAULT_HEADERS,
-    timeout: 20000,
-  },
   // 华为诺亚方舟实验室 - 无公开RSS，暂时移除
   // {
   //   id: 'huawei-noah',
@@ -333,10 +312,6 @@ export const AI_KEYWORDS_WHITELIST = [
   'copilot',
   'openai',
   'anthropic',
-  '百度',
-  '阿里',
-  '腾讯',
-  '华为',
 ];
 
 /**
